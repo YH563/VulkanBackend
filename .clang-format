@@ -1,0 +1,23 @@
+# 与 Weftline/native 保持一致的 C++ 代码格式。
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+NamespaceIndentation: All
+PointerAlignment: Left
+AccessModifierOffset: -4
+IndentCaseLabels: true
+
+# 类型和函数使用 Allman 风格，控制语句保持 K&R 风格。
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: true
+  AfterStruct: true
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: false
+  AfterControlStatement: Never
+  BeforeElse: false
+  BeforeCatch: false
+  SplitEmptyFunction: true
+  SplitEmptyRecord: true
+  SplitEmptyNamespace: false

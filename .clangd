@@ -1,0 +1,15 @@
+# 本项目的 clangd 配置。
+#
+# CMake 会导出 compile_commands.json，并在项目根创建指向它的符号链接（见
+# CMakeLists.txt），所以 clangd 可以直接使用编译器看到的参数。默认使用
+# linux-debug 预设，数据库位于 build/debug。
+CompileFlags:
+  CompilationDatabase: .
+
+Diagnostics:
+  # 报告已包含但未使用的头文件；项目较小时有助于保持 include 干净。
+  UnusedIncludes: Strict
+
+Index:
+  # 打开项目时自动构建后台索引。
+  Background: Build
