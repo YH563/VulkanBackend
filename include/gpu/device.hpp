@@ -51,6 +51,16 @@ namespace vulkan_backend::gpu {
      */
     [[nodiscard]] std::string api_version_string(std::uint32_t version);
 
+    // 通过 vkGetDeviceProcAddr 解析出来的扩展函数指针
+    struct DeviceFunctions
+    {
+        PFN_vkCreateSwapchainKHR create_swapchain = nullptr;
+        PFN_vkDestroySwapchainKHR destroy_swapchain = nullptr;
+        PFN_vkGetSwapchainImagesKHR get_swapchain_images = nullptr;
+        PFN_vkAcquireNextImageKHR acquire_next_image = nullptr;
+        PFN_vkQueuePresentKHR queue_present = nullptr;
+    };
+
     /**
      * @brief 选择物理设备、创建逻辑设备并获取队列。
      *
@@ -81,6 +91,7 @@ namespace vulkan_backend::gpu {
         [[nodiscard]] VkQueue graphics_queue() const { return graphics_queue_; }
         [[nodiscard]] VkQueue present_queue() const { return present_queue_; }
         [[nodiscard]] const VkPhysicalDeviceProperties& properties() const { return properties_; }
+        [[nodiscard]] const DeviceFunctions& functions() const { return functions_; }
 
         /**
          * @brief 枚举全部物理设备，但不创建逻辑设备。
@@ -95,6 +106,7 @@ namespace vulkan_backend::gpu {
         VkQueue graphics_queue_ = VK_NULL_HANDLE;
         VkQueue present_queue_ = VK_NULL_HANDLE;
         VkPhysicalDeviceProperties properties_{};
+        DeviceFunctions functions_{};
     };
 
 } // namespace vulkan_backend::gpu

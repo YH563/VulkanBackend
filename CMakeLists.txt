@@ -26,6 +26,38 @@ else()
     set(VULKAN_LIB PkgConfig::VULKAN)
 endif()
 
+# 着色器：构建期把 GLSL 编成 SPIR-V，再转成 uint32_t 数组头文件嵌入二进制。
+find_program(VKB_GLSLANG_VALIDATOR glslangValidator REQUIRED)
+find_program(VKB_PYTHON3 python3 REQUIRED)
+
+set(VKB_SHADER_SOURCE_DIR "${CMAKE_SOURCE_DIR}/shaders")
+set(VKB_SHADER_GEN_DIR "${CMAKE_BINARY_DIR}/shader_gen")
+file(MAKE_DIRECTORY "${VKB_SHADER_GEN_DIR}")
+
+set(VKB_SHADER_HEADERS "")
+
+function(vkb_add_shader shader_name var_name)
+    set(spv "${VKB_SHADER_GEN_DIR}/${var_name}.spv")
+    set(hpp "${VKB_SHADER_GEN_DIR}/${var_name}.hpp")
+    add_custom_command(
+        OUTPUT "${hpp}"
+        COMMAND "${VKB_GLSLANG_VALIDATOR}" -V --target-env vulkan1.3
+                -o "${spv}" "${VKB_SHADER_SOURCE_DIR}/${shader_name}"
+        COMMAND "${VKB_PYTHON3}" "${CMAKE_SOURCE_DIR}/cmake/spv2header.py"
+                "${spv}" "${hpp}" "${var_name}"
+        DEPENDS "${VKB_SHADER_SOURCE_DIR}/${shader_name}"
+                "${CMAKE_SOURCE_DIR}/cmake/spv2header.py"
+        COMMENT "Compiling shader ${shader_name}"
+        VERBATIM
+    )
+    set(VKB_SHADER_HEADERS "${VKB_SHADER_HEADERS};${hpp}" PARENT_SCOPE)
+endfunction()
+
+vkb_add_shader(triangle.vert kTriangleVertSpv)
+vkb_add_shader(triangle.frag kTriangleFragSpv)
+
+add_custom_target(vkb_shaders ALL DEPENDS ${VKB_SHADER_HEADERS})
+
 # 源文件和头文件用 GLOB 收集；新增文件后重新配置即可，CONFIGURE_DEPENDS 会跟踪变化。
 file(GLOB VKB_SOURCES CONFIGURE_DEPENDS
     src/*.cpp
@@ -36,8 +68,9 @@ file(GLOB VKB_HEADERS CONFIGURE_DEPENDS
 )
 
 add_executable(vulkanbackend ${VKB_SOURCES} ${VKB_HEADERS})
-target_include_directories(vulkanbackend PRIVATE include)
+target_include_directories(vulkanbackend PRIVATE include "${VKB_SHADER_GEN_DIR}")
 target_link_libraries(vulkanbackend PRIVATE ${VULKAN_LIB} PkgConfig::GLFW3)
+add_dependencies(vulkanbackend vkb_shaders)
 
 if (MSVC)
     target_compile_options(vulkanbackend PRIVATE /W4 /permissive-)

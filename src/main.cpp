@@ -7,7 +7,9 @@
 
 #include "gpu/device.hpp"
 #include "gpu/instance.hpp"
+#include "gpu/swapchain.hpp"
 #include "platform/glfw_window.hpp"
+#include "renderer/renderer.hpp"
 #include "utils/logger.hpp"
 
 namespace {
@@ -17,6 +19,7 @@ namespace {
         bool list_gpus = false;
         bool validation = true;
         std::string gpu;
+        int frames = 0;
     };
 
     void print_usage()
@@ -28,8 +31,23 @@ namespace {
                   << "Options:\n"
                   << "  --list-gpus          Enumerate Vulkan devices and exit (no window)\n"
                   << "  --gpu <index|name>   Select a device by index or name substring\n"
+                  << "  --frames <N>         Render N frames, then exit (0 = until closed)\n"
                   << "  --no-validation      Disable the Khronos validation layer\n"
                   << "  -h, --help           Show this help\n";
+    }
+
+    int parse_int(const char* value, const char* option)
+    {
+        try {
+            std::size_t consumed = 0;
+            const int parsed = std::stoi(value, &consumed);
+            if (consumed != std::string(value).size()) {
+                throw std::invalid_argument("trailing characters");
+            }
+            return parsed;
+        } catch (const std::exception&) {
+            throw std::runtime_error(std::string("invalid value for ") + option + ": " + value);
+        }
     }
 
     Options parse_options(int argc, char** argv)
@@ -44,6 +62,11 @@ namespace {
                     throw std::runtime_error("--gpu requires a value");
                 }
                 options.gpu = argv[i];
+            } else if (arg == "--frames") {
+                if (++i >= argc) {
+                    throw std::runtime_error("--frames requires a value");
+                }
+                options.frames = parse_int(argv[i], "--frames");
             } else if (arg == "--no-validation") {
                 options.validation = false;
             } else if (arg == "-h" || arg == "--help") {
@@ -52,6 +75,9 @@ namespace {
             } else {
                 throw std::runtime_error("unknown option: " + arg);
             }
+        }
+        if (options.frames < 0) {
+            throw std::runtime_error("--frames must be zero or positive");
         }
         return options;
     }
@@ -92,11 +118,11 @@ int main(int argc, char** argv)
         }
 
         // 必须先初始化 GLFW 才能查询 surface 扩展；
-        // 实例的寿命要长于 surface 和 device。
+        // 实例的寿命要长于 surface、device 和 swapchain。
         vulkan_backend::platform::GlfwContext glfw;
 
         vulkan_backend::gpu::InstanceConfig config;
-        config.app_name = "VulkanBackend (M0)";
+        config.app_name = "VulkanBackend (M1)";
         config.enable_validation = options.validation;
         config.extensions = vulkan_backend::platform::GlfwWindow::required_instance_extensions();
 
@@ -105,11 +131,29 @@ int main(int argc, char** argv)
 
         VkSurfaceKHR surface = window.create_surface(instance.handle());
 
-        // device 依赖 surface，必须比它先销毁；surface 又必须比 instance 先销毁。
+        // 析构顺序：renderer → swapchain → device → surface → instance
         {
             vulkan_backend::gpu::Device device(instance.handle(), surface, options.gpu);
-            VKB_LOG_INFO("app") << "M0 complete: logical device and queues are ready";
-            vulkan_backend::utils::Logger::instance().flush();
+            vulkan_backend::gpu::Swapchain swapchain(device, surface, 1280, 720);
+            vulkan_backend::renderer::Renderer renderer(device, swapchain);
+
+            int rendered_frames = 0;
+            while (!window.should_close()) {
+                window.poll_events();
+
+                if (!renderer.draw_frame(swapchain)) {
+                    vkDeviceWaitIdle(device.handle());
+                    swapchain.recreate(1280, 720);
+                    continue;
+                }
+
+                ++rendered_frames;
+                if (options.frames > 0 && rendered_frames >= options.frames) {
+                    break;
+                }
+            }
+
+            vkDeviceWaitIdle(device.handle());
         }
 
         vkDestroySurfaceKHR(instance.handle(), surface, nullptr);

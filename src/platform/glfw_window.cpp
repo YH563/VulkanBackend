@@ -59,6 +59,10 @@ namespace vulkan_backend::platform {
         return std::vector<const char*>(extensions, extensions + count);
     }
 
+    bool GlfwWindow::should_close() const { return glfwWindowShouldClose(window_) != 0; }
+
+    void GlfwWindow::poll_events() { glfwPollEvents(); }
+
     VkSurfaceKHR GlfwWindow::create_surface(VkInstance instance) const
     {
         // GLFW 根据当前平台（X11/Wayland/Win32）选对应的 surface 扩展

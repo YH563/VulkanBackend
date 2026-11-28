@@ -330,6 +330,26 @@ namespace vulkan_backend::gpu {
         vkGetDeviceQueue(device_, graphics_family_, 0, &graphics_queue_);
         vkGetDeviceQueue(device_, present_family_, 0, &present_queue_);
 
+        // swapchain 相关是扩展函数，用 vkGetDeviceProcAddr 显式解析
+        const auto load = [this](const char* name) -> PFN_vkVoidFunction {
+            PFN_vkVoidFunction function = vkGetDeviceProcAddr(device_, name);
+            if (function == nullptr) {
+                throw std::runtime_error(std::string("missing device function: ") + name);
+            }
+            return function;
+        };
+
+        functions_.create_swapchain =
+            reinterpret_cast<PFN_vkCreateSwapchainKHR>(load("vkCreateSwapchainKHR"));
+        functions_.destroy_swapchain =
+            reinterpret_cast<PFN_vkDestroySwapchainKHR>(load("vkDestroySwapchainKHR"));
+        functions_.get_swapchain_images =
+            reinterpret_cast<PFN_vkGetSwapchainImagesKHR>(load("vkGetSwapchainImagesKHR"));
+        functions_.acquire_next_image =
+            reinterpret_cast<PFN_vkAcquireNextImageKHR>(load("vkAcquireNextImageKHR"));
+        functions_.queue_present =
+            reinterpret_cast<PFN_vkQueuePresentKHR>(load("vkQueuePresentKHR"));
+
         VKB_LOG_INFO("gpu") << "selected gpu[" << selected->index << "] " << properties_.deviceName
                             << " (" << device_type_string(properties_.deviceType) << ", Vulkan "
                             << api_version_string(properties_.apiVersion) << ')';

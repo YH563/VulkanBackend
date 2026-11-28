@@ -44,6 +44,16 @@ namespace vulkan_backend::platform {
         [[nodiscard]] static std::vector<const char*> required_instance_extensions();
 
         /**
+         * @brief 查询窗口是否收到关闭请求。
+         */
+        [[nodiscard]] bool should_close() const;
+
+        /**
+         * @brief 轮询窗口和输入事件。
+         */
+        void poll_events();
+
+        /**
          * @brief 从窗口创建 Vulkan surface。
          */
         [[nodiscard]] VkSurfaceKHR create_surface(VkInstance instance) const;
